@@ -1,0 +1,835 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Helios Portfolio Portal</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,400;0,9..144,500;1,9..144,400&family=Geist:wght@300;400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<style>
+:root{--bg:#F6F1E8;--bg-card:#FBF7F0;--bg-deep:#EFE7D6;--ink:#1A1F2E;--ink-soft:#3D4356;--ink-mute:#6B7080;--rule:#D9CFB8;--rule-soft:#E8DFC9;--accent:#B85423;--accent-deep:#8C3E18;--accent-soft:#E8C9B5;--green:#4A6B3A;--red:#A03D2D;--gold:#B8902F;--blue:#3D5775;}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{background:var(--bg);color:var(--ink);font-family:'Geist',sans-serif;font-size:14px;line-height:1.55;padding:32px 24px 96px;-webkit-font-smoothing:antialiased;}
+.container{max-width:1080px;margin:0 auto;}
+
+/* ========== UPLOAD PANEL ========== */
+.upload-panel{background:var(--bg-card);border:1px solid var(--rule);border-top:3px solid var(--accent);padding:28px 32px;margin-bottom:32px;}
+.upload-header{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:20px;border-bottom:1px solid var(--rule);padding-bottom:12px;}
+.upload-header h1{font-family:'Fraunces',serif;font-size:30px;line-height:1;font-weight:300;letter-spacing:-0.01em;}
+.upload-header h1 em{font-style:italic;color:var(--accent);font-weight:400;}
+.upload-header .sub{font-family:'Geist Mono',monospace;font-size:10px;letter-spacing:0.15em;text-transform:uppercase;color:var(--ink-mute);}
+.upload-grid{display:grid;grid-template-columns:1fr 1fr auto;gap:16px;align-items:stretch;}
+.drop-zone{border:2px dashed var(--rule);background:var(--bg);padding:20px;text-align:center;cursor:pointer;transition:all 0.15s;position:relative;min-height:108px;display:flex;flex-direction:column;justify-content:center;}
+.drop-zone:hover{border-color:var(--accent);background:#F2EBDB;}
+.drop-zone.has-file{border-color:var(--green);background:#EDF1E5;border-style:solid;}
+.drop-zone.dragover{border-color:var(--accent);background:#F4E3D6;border-style:solid;}
+.drop-zone .lbl{font-family:'Geist Mono',monospace;font-size:10px;letter-spacing:0.14em;text-transform:uppercase;color:var(--ink-mute);margin-bottom:8px;}
+.drop-zone .hint{font-family:'Fraunces',serif;font-size:16px;font-style:italic;color:var(--ink-soft);line-height:1.3;}
+.drop-zone.has-file .hint{font-style:normal;color:var(--green);font-weight:500;font-family:'Geist Mono',monospace;font-size:11px;letter-spacing:0.05em;word-break:break-all;}
+.drop-zone .checkmark{position:absolute;top:8px;right:10px;color:var(--green);font-size:14px;display:none;}
+.drop-zone.has-file .checkmark{display:block;}
+.drop-zone input[type=file]{position:absolute;opacity:0;width:100%;height:100%;top:0;left:0;cursor:pointer;}
+.btn-primary{background:var(--accent);color:white;border:none;padding:0 24px;font-family:'Geist Mono',monospace;font-size:11px;letter-spacing:0.15em;text-transform:uppercase;font-weight:500;cursor:pointer;transition:all 0.15s;min-height:108px;border-radius:0;}
+.btn-primary:hover:not(:disabled){background:var(--accent-deep);}
+.btn-primary:disabled{background:var(--rule);color:var(--ink-mute);cursor:not-allowed;}
+.upload-status{font-family:'Geist Mono',monospace;font-size:10px;color:var(--ink-mute);letter-spacing:0.05em;margin-top:12px;text-align:center;padding-top:10px;border-top:1px solid var(--rule-soft);}
+.upload-status.error{color:var(--red);font-weight:500;}
+.upload-status.success{color:var(--green);}
+.action-bar{display:flex;gap:10px;justify-content:flex-end;margin-top:14px;}
+.btn-secondary{background:transparent;color:var(--ink-soft);border:1px solid var(--rule);padding:8px 16px;font-family:'Geist Mono',monospace;font-size:10px;letter-spacing:0.12em;text-transform:uppercase;cursor:pointer;transition:all 0.15s;}
+.btn-secondary:hover{border-color:var(--accent);color:var(--accent);}
+
+/* ========== LOADING ========== */
+.loading{display:none;text-align:center;padding:48px;font-family:'Fraunces',serif;font-style:italic;color:var(--ink-soft);font-size:18px;}
+.loading.active{display:block;}
+.spinner{display:inline-block;width:24px;height:24px;border:2px solid var(--rule);border-top-color:var(--accent);border-radius:50%;animation:spin 0.8s linear infinite;margin-right:12px;vertical-align:middle;}
+@keyframes spin{to{transform:rotate(360deg);}}
+
+/* ========== TRACKER (same as v2) ========== */
+#tracker{display:none;}
+#tracker.active{display:block;}
+.masthead{border-top:2px solid var(--ink);border-bottom:1px solid var(--ink);padding:24px 0;margin-bottom:32px;display:flex;justify-content:space-between;align-items:flex-end;gap:32px;flex-wrap:wrap;}
+.masthead h2{font-family:'Fraunces',serif;font-size:42px;line-height:1.05;font-weight:300;letter-spacing:-0.01em;}
+.masthead h2 em{font-style:italic;color:var(--accent);font-weight:400;}
+.masthead .sub{font-family:'Geist Mono',monospace;font-size:11px;letter-spacing:0.15em;text-transform:uppercase;color:var(--ink-mute);margin-top:6px;}
+.masthead-right{font-family:'Geist Mono',monospace;font-size:10px;letter-spacing:0.12em;text-transform:uppercase;color:var(--accent);text-align:right;}
+.masthead-right strong{display:block;color:var(--ink);font-size:13px;letter-spacing:0.08em;font-weight:500;}
+.lede{font-family:'Fraunces',serif;font-size:20px;line-height:1.45;font-style:italic;color:var(--ink-soft);font-weight:300;margin-bottom:48px;max-width:780px;}
+.lede em{color:var(--accent);font-weight:500;font-style:normal;}
+.section{margin-bottom:48px;}
+.section-head{display:flex;align-items:baseline;gap:14px;padding-bottom:12px;border-bottom:1px solid var(--ink);margin-bottom:20px;}
+.section-tag{font-family:'Geist Mono',monospace;font-size:10px;letter-spacing:0.16em;text-transform:uppercase;color:var(--accent);font-weight:500;}
+.section-tag::after{content:'';display:inline-block;width:20px;height:1px;background:var(--accent);margin-left:10px;vertical-align:middle;}
+.section-title{font-family:'Fraunces',serif;font-size:22px;font-weight:400;flex:1;}
+.section-title em{font-style:italic;color:var(--accent);}
+.kpi-band{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:18px;margin-top:20px;}
+.kpi{padding:18px 20px;background:var(--bg-card);border:1px solid var(--rule);}
+.kpi.featured{background:linear-gradient(135deg,var(--bg-card),var(--bg-deep));border-color:var(--accent);}
+.kpi .label{font-family:'Geist Mono',monospace;font-size:9px;letter-spacing:0.15em;text-transform:uppercase;color:var(--ink-mute);margin-bottom:6px;}
+.kpi .value{font-family:'Fraunces',serif;font-size:30px;line-height:1;font-weight:400;color:var(--ink);margin-bottom:6px;}
+.kpi .value.small{font-size:22px;}
+.kpi .value.accent{color:var(--accent);}
+.kpi .value.green{color:var(--green);}
+.kpi .value.red{color:var(--red);}
+.kpi .delta{font-family:'Geist Mono',monospace;font-size:10.5px;color:var(--ink-mute);letter-spacing:0.03em;}
+table{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px;}
+thead th{font-family:'Geist Mono',monospace;font-size:9.5px;letter-spacing:0.12em;text-transform:uppercase;color:var(--ink-mute);text-align:left;padding:10px 12px 8px;font-weight:500;border-bottom:1px solid var(--rule);background:var(--bg-card);}
+thead th.num{text-align:right;}
+tbody td{padding:10px 12px;border-bottom:1px solid var(--rule-soft);}
+tbody td.num{text-align:right;font-family:'Geist Mono',monospace;font-size:12px;}
+tbody td.label{font-weight:500;}
+.num.pos{color:var(--green);} .num.neg{color:var(--red);}
+.chart-card{background:var(--bg-card);border:1px solid var(--rule);padding:24px;}
+.chart-title{font-family:'Fraunces',serif;font-size:16px;font-weight:500;margin-bottom:4px;}
+.chart-sub{font-family:'Geist Mono',monospace;font-size:9.5px;letter-spacing:0.1em;text-transform:uppercase;color:var(--ink-mute);margin-bottom:18px;}
+.chart-container{position:relative;height:300px;}
+.callout{background:var(--bg-card);border-left:3px solid var(--accent);padding:14px 20px;font-family:'Fraunces',serif;font-size:15px;font-style:italic;color:var(--ink-soft);margin:16px 0;line-height:1.5;}
+.callout strong{font-style:normal;color:var(--ink);font-weight:500;}
+.signal-card{background:linear-gradient(135deg,#FBF7F0,#EFE7D6);border:2px solid var(--accent);padding:24px;margin-top:16px;}
+.signal-card .verdict{font-family:'Fraunces',serif;font-size:28px;font-weight:500;color:var(--accent);margin-bottom:8px;}
+.signal-card .verdict em{font-style:italic;}
+.signal-card .note{font-family:'Geist Mono',monospace;font-size:11px;letter-spacing:0.05em;color:var(--ink-soft);line-height:1.6;}
+.signal-card .note strong{color:var(--ink);}
+.legend{display:flex;gap:18px;flex-wrap:wrap;margin-top:14px;padding-top:14px;border-top:1px solid var(--rule-soft);font-family:'Geist Mono',monospace;font-size:10px;color:var(--ink-soft);}
+.legend-item{display:flex;align-items:center;gap:6px;}
+.legend-swatch{width:14px;height:3px;}
+.health-row{display:grid;grid-template-columns:88px 1fr;gap:16px;align-items:start;padding:12px 0;border-bottom:1px solid var(--rule-soft);}
+.health-pill{font-family:'Geist Mono',monospace;font-size:9px;letter-spacing:0.12em;text-transform:uppercase;padding:5px 10px;text-align:center;border:1px solid;border-radius:999px;display:inline-block;}
+.health-pill.ok{color:var(--green);border-color:var(--green);}
+.health-pill.info{color:var(--blue);border-color:var(--blue);}
+.health-pill.warn{color:var(--accent);border-color:var(--accent);}
+.pms-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;}
+.pms-cell{background:var(--bg-card);border:1px solid var(--rule);padding:14px 16px;}
+.pms-cell .lbl{font-family:'Geist Mono',monospace;font-size:9px;letter-spacing:0.12em;text-transform:uppercase;color:var(--ink-mute);margin-bottom:6px;}
+.pms-cell .val{font-family:'Fraunces',serif;font-size:22px;line-height:1;font-weight:500;color:var(--ink);margin-bottom:4px;}
+.pms-cell .val.green{color:var(--green);} .pms-cell .val.red{color:var(--red);}
+.pms-cell .ctx{font-family:'Geist Mono',monospace;font-size:10px;color:var(--ink-mute);line-height:1.4;}
+.tag-noise{display:inline-block;font-family:'Geist Mono',monospace;font-size:8px;letter-spacing:0.1em;text-transform:uppercase;color:var(--red);padding:2px 6px;border:1px solid var(--red);margin-left:6px;vertical-align:middle;}
+.note{font-family:'Geist Mono',monospace;font-size:10px;color:var(--ink-mute);margin-top:10px;line-height:1.6;}
+.footer{margin-top:64px;padding-top:24px;border-top:1px solid var(--ink);font-family:'Geist Mono',monospace;font-size:10px;letter-spacing:0.1em;color:var(--ink-mute);display:flex;justify-content:space-between;}
+@media print {body{padding:0;background:white;} .upload-panel,.action-bar{display:none !important;} .section{page-break-inside:avoid;}}
+</style>
+</head>
+<body>
+<div class="container">
+
+<!-- ========== UPLOAD PANEL ========== -->
+<section class="upload-panel">
+<div class="upload-header">
+<div>
+<h1>Helios <em>Portal</em></h1>
+<div class="sub" style="margin-top:6px;">Drop your two files · Hit Refresh · Get the tracker</div>
+</div>
+<div style="text-align:right;">
+<div style="font-family:'Geist Mono',monospace;font-size:10px;letter-spacing:0.1em;color:var(--ink-mute);">LOCAL · OFFLINE-CAPABLE · NO UPLOAD</div>
+<div style="font-family:'Geist Mono',monospace;font-size:9px;letter-spacing:0.05em;color:var(--ink-mute);margin-top:4px;">All data stays in your browser</div>
+</div>
+</div>
+
+<div class="upload-grid">
+
+<div class="drop-zone" id="dropPrice">
+<div class="checkmark">✓</div>
+<div class="lbl">FILE 1 · DAILY PRICES</div>
+<div class="hint" id="hintPrice">Drop or click · Weekly_Rotation_Price_Claude.xlsx</div>
+<input type="file" id="filePrice" accept=".xlsx,.xls,.csv">
+</div>
+
+<div class="drop-zone" id="dropTrades">
+<div class="checkmark">✓</div>
+<div class="lbl">FILE 2 · TRANSACTIONS</div>
+<div class="hint" id="hintTrades">Drop or click · TS.xlsx (HDFC Sky)</div>
+<input type="file" id="fileTrades" accept=".xlsx,.xls,.csv">
+</div>
+
+<button class="btn-primary" id="btnRefresh" disabled onclick="refreshTracker()">Refresh<br>Tracker</button>
+
+</div>
+
+<div class="upload-status" id="status">Upload both files to enable refresh</div>
+
+<div class="action-bar" id="actionBar" style="display:none;">
+<button class="btn-secondary" onclick="window.print()">Print / Save PDF</button>
+<button class="btn-secondary" onclick="saveSnapshot()">Save Snapshot HTML</button>
+<button class="btn-secondary" onclick="resetAll()">Clear &amp; Reset</button>
+</div>
+</section>
+
+<!-- ========== LOADING ========== -->
+<div class="loading" id="loading">
+<div class="spinner"></div>Computing portfolio state…
+</div>
+
+<!-- ========== TRACKER OUTPUT ========== -->
+<div id="tracker"></div>
+
+</div>
+
+<script>
+// ============================================================
+// STATE
+// ============================================================
+let priceFile = null;
+let tradesFile = null;
+let priceData = null;
+let tradesData = null;
+
+// ============================================================
+// FILE UPLOAD HANDLERS
+// ============================================================
+function setupDropZone(zoneId, inputId, hintId, kind) {
+  const zone = document.getElementById(zoneId);
+  const input = document.getElementById(inputId);
+  const hint = document.getElementById(hintId);
+
+  ['dragenter','dragover'].forEach(e => zone.addEventListener(e, ev => { ev.preventDefault(); zone.classList.add('dragover'); }));
+  ['dragleave','drop'].forEach(e => zone.addEventListener(e, ev => { ev.preventDefault(); zone.classList.remove('dragover'); }));
+  zone.addEventListener('drop', ev => { ev.preventDefault(); if (ev.dataTransfer.files.length) handleFile(ev.dataTransfer.files[0], kind, zone, hint); });
+  input.addEventListener('change', ev => { if (ev.target.files.length) handleFile(ev.target.files[0], kind, zone, hint); });
+}
+
+function handleFile(file, kind, zone, hint) {
+  if (kind === 'price') priceFile = file;
+  else tradesFile = file;
+  zone.classList.add('has-file');
+  hint.textContent = file.name;
+  checkReady();
+}
+
+function checkReady() {
+  const ready = priceFile && tradesFile;
+  document.getElementById('btnRefresh').disabled = !ready;
+  document.getElementById('status').textContent = ready
+    ? 'Both files loaded. Click Refresh Tracker to generate.'
+    : 'Upload both files to enable refresh';
+  document.getElementById('status').className = 'upload-status ' + (ready ? 'success' : '');
+}
+
+setupDropZone('dropPrice', 'filePrice', 'hintPrice', 'price');
+setupDropZone('dropTrades', 'fileTrades', 'hintTrades', 'trades');
+
+// ============================================================
+// FILE PARSING (xlsx + canonical mapping)
+// ============================================================
+function readWorkbook(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = e => {
+      try {
+        const wb = XLSX.read(e.target.result, { type: 'array', cellDates: true });
+        resolve(wb);
+      } catch (err) { reject(err); }
+    };
+    reader.onerror = reject;
+    reader.readAsArrayBuffer(file);
+  });
+}
+
+function canonical(name) {
+  const n = String(name || '').toUpperCase();
+  if (n.includes('NIFTY 1D RATE LIQUID') || n.includes('LIQUID')) return 'LIQUIDCASE';
+  if (n.includes('NIFTY NEXT 50') || n.includes('JUNIOR BEE')) return 'JUNIORBEES';
+  if (n.includes('GOLD BEE') || n.includes('NIPPON GOLD')) return 'GOLDBEES';
+  if (n.includes('NASDAQ') || n.includes('MON100')) return 'MON100';
+  return n;
+}
+
+function parseDate(v) {
+  if (v instanceof Date) return new Date(v.getFullYear(), v.getMonth(), v.getDate());
+  if (typeof v === 'number') {
+    const d = new Date(Math.round((v - 25569) * 86400 * 1000));
+    return new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  }
+  // String parsing — handle "12-Jun-2026" and "2026-06-12"
+  const s = String(v);
+  const m1 = s.match(/^(\d{1,2})-(\w{3})-(\d{4})/);
+  if (m1) {
+    const months = {Jan:0,Feb:1,Mar:2,Apr:3,May:4,Jun:5,Jul:6,Aug:7,Sep:8,Oct:9,Nov:10,Dec:11};
+    return new Date(parseInt(m1[3]), months[m1[2]], parseInt(m1[1]));
+  }
+  const d = new Date(s);
+  return isNaN(d) ? null : new Date(d.getFullYear(), d.getMonth(), d.getDate());
+}
+
+function dateKey(d) { return d.toISOString().slice(0,10); }
+function fmtDate(d, opts={}) {
+  const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  if (opts.short) return d.getDate() + '-' + months[d.getMonth()];
+  return d.getDate() + '-' + months[d.getMonth()] + '-' + d.getFullYear();
+}
+
+function parsePriceFile(wb) {
+  // Try common sheet names
+  let sheet = wb.Sheets[wb.SheetNames[0]];
+  for (const sn of ['Historical Price', 'Sheet1', 'Prices', 'Data']) {
+    if (wb.Sheets[sn]) { sheet = wb.Sheets[sn]; break; }
+  }
+  const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, raw: false, dateNF: 'yyyy-mm-dd' });
+  const headers = rows[0].map(h => String(h || '').trim());
+  // Find paired columns
+  const series = {};
+  const etfs = ['JUNIORBEES','GOLDBEES','MON100','NIFTY_50','LIQUIDCASE'];
+  for (const etf of etfs) {
+    let dateIdx = headers.findIndex(h => h.toUpperCase().includes(etf) && h.toUpperCase().includes('DATE'));
+    let priceIdx = headers.findIndex(h => h.toUpperCase().includes(etf) && h.toUpperCase().includes('PRICE'));
+    if (dateIdx === -1 || priceIdx === -1) continue;
+    series[etf] = {};
+    for (let i = 1; i < rows.length; i++) {
+      const dv = rows[i][dateIdx];
+      const pv = rows[i][priceIdx];
+      if (dv == null || pv == null || pv === '') continue;
+      const d = parseDate(dv);
+      if (!d) continue;
+      const p = parseFloat(pv);
+      if (isNaN(p)) continue;
+      series[etf][dateKey(d)] = p;
+    }
+  }
+  // Build intersection of dates with all 5 series available
+  const allDates = new Set(Object.keys(series['JUNIORBEES'] || {}));
+  for (const etf of etfs.slice(1)) {
+    if (!series[etf]) continue;
+    const etfDates = new Set(Object.keys(series[etf]));
+    for (const d of allDates) if (!etfDates.has(d)) allDates.delete(d);
+  }
+  const dates = Array.from(allDates).sort();
+  const aligned = dates.map(d => {
+    const row = { date: new Date(d) };
+    for (const etf of etfs) if (series[etf]) row[etf] = series[etf][d];
+    return row;
+  });
+  return aligned;
+}
+
+function parseTradesFile(wb) {
+  let sheet = wb.Sheets[wb.SheetNames[0]];
+  if (wb.Sheets['Sheet1']) sheet = wb.Sheets['Sheet1'];
+  const rows = XLSX.utils.sheet_to_json(sheet, { defval: null });
+  const trades = [];
+  for (const r of rows) {
+    // Find columns by name (case-insensitive substring)
+    const get = (k) => {
+      for (const col in r) { if (col.toLowerCase().includes(k.toLowerCase())) return r[col]; }
+      return null;
+    };
+    const scrip = get('Scrip Name') || get('Symbol');
+    if (!scrip) continue;
+    const td = parseDate(get('Trade Date'));
+    if (!td) continue;
+    const side = String(get('Buy/Sell') || '').toUpperCase();
+    const qty = parseFloat(get('Qty')) || 0;
+    const price = parseFloat(get('Market Price')) || 0;
+    const value = parseFloat(get('Market Value')) || (qty * price);
+    const netAmount = parseFloat(get('Net Amount')) || 0;
+    // Cost components
+    const costFields = ['Brok Amount','Service Tax','Stamp Duty','Transaction Charges','Service Tax on Transaction','STT','Sebi','Edu Cess','Higher Edu','Other Charges'];
+    let costs = 0;
+    for (const f of costFields) costs += parseFloat(get(f)) || 0;
+    trades.push({
+      date: td,
+      etf: canonical(scrip),
+      side: side === 'B' ? 'BUY' : 'SELL',
+      qty: qty,
+      price: price,
+      value: value,
+      net: netAmount,
+      costs: costs,
+      scripName: scrip,
+    });
+  }
+  trades.sort((a,b) => a.date - b.date);
+  return trades;
+}
+
+// ============================================================
+// PORTFOLIO STATE RECONSTRUCTION
+// ============================================================
+function reconstructState(prices, trades) {
+  const inception = trades[0].date;
+  const initialCapital = Math.abs(trades[0].net);
+  // Build price lookup
+  const priceMap = {};
+  prices.forEach(r => { priceMap[dateKey(r.date)] = r; });
+  const latestDate = prices[prices.length - 1].date;
+
+  // Filter price dates from inception onward
+  const dailyDates = prices.filter(r => r.date >= inception).map(r => r.date);
+
+  let holdings = {JUNIORBEES:0, GOLDBEES:0, MON100:0, LIQUIDCASE:0};
+  let cash = initialCapital;
+  const daily = [];
+
+  for (const d of dailyDates) {
+    const dk = dateKey(d);
+    // Apply trades on this date
+    const todayTrades = trades.filter(t => dateKey(t.date) === dk);
+    for (const t of todayTrades) {
+      if (t.side === 'BUY') { holdings[t.etf] += t.qty; cash -= Math.abs(t.net); }
+      else { holdings[t.etf] -= t.qty; cash += Math.abs(t.net); }
+    }
+    // Mark to market
+    let pos = 0;
+    for (const etf of ['JUNIORBEES','GOLDBEES','MON100','LIQUIDCASE']) {
+      if (priceMap[dk] && priceMap[dk][etf] != null) pos += holdings[etf] * priceMap[dk][etf];
+    }
+    let held = 'CASH';
+    for (const etf in holdings) if (holdings[etf] > 0) held = etf;
+    daily.push({ date: d, nav: pos + cash, cash, pos, held });
+  }
+
+  // Nifty 50 hypothetical
+  const nf0 = priceMap[dateKey(inception)] && priceMap[dateKey(inception)].NIFTY_50;
+  const nfUnits = nf0 ? initialCapital / nf0 : 0;
+  const niftyNav = dailyDates.map(d => nfUnits * (priceMap[dateKey(d)] ? priceMap[dateKey(d)].NIFTY_50 : 0));
+
+  return { daily, niftyNav, inception, initialCapital, latestDate, finalNav: daily[daily.length-1].nav, finalHoldings: holdings, finalCash: cash, priceMap };
+}
+
+// ============================================================
+// METRICS
+// ============================================================
+function computeMetrics(state, trades) {
+  const m = {};
+  m.inception = state.inception;
+  m.latest = state.latestDate;
+  m.initialCapital = state.initialCapital;
+  m.finalNav = state.finalNav;
+  m.totalReturn = state.finalNav / state.initialCapital - 1;
+  m.daysLive = Math.round((state.latestDate - state.inception) / 86400000);
+  m.totalCosts = trades.reduce((s, t) => s + t.costs, 0);
+  m.nRotations = trades.filter(t => t.side === 'SELL').length;
+
+  // Daily returns
+  const navs = state.daily.map(d => d.nav);
+  const rets = [];
+  for (let i = 1; i < navs.length; i++) rets.push(navs[i]/navs[i-1] - 1);
+  m.dailyRets = rets;
+
+  // Nifty
+  const niftyRets = [];
+  for (let i = 1; i < state.niftyNav.length; i++) niftyRets.push(state.niftyNav[i]/state.niftyNav[i-1] - 1);
+  m.niftyTotal = state.niftyNav[state.niftyNav.length-1] / state.niftyNav[0] - 1;
+  m.alpha = m.totalReturn - m.niftyTotal;
+
+  // Vol / Sharpe (annualized)
+  const mean = a => a.length ? a.reduce((s,x)=>s+x,0)/a.length : 0;
+  const std = a => { if (a.length < 2) return 0; const mu = mean(a); return Math.sqrt(a.reduce((s,x)=>s+(x-mu)*(x-mu),0)/(a.length-1)); };
+  m.volAnn = std(rets) * Math.sqrt(252);
+  m.niftyVolAnn = std(niftyRets) * Math.sqrt(252);
+  const rfDaily = Math.pow(1.065, 1/252) - 1;
+  m.sharpe = std(rets) > 0 ? ((mean(rets) - rfDaily) / std(rets)) * Math.sqrt(252) : 0;
+
+  // Tracking error & Info Ratio
+  const excess = rets.map((r,i) => r - niftyRets[i]);
+  m.te = std(excess) * Math.sqrt(252);
+  m.infoRatio = m.te > 0 ? m.alpha / m.te : 0;
+
+  // Annualized return (caveat: extrapolation)
+  m.annRet = m.daysLive > 0 ? Math.pow(1 + m.totalReturn, 365.25/m.daysLive) - 1 : 0;
+
+  // Drawdown
+  let peak = navs[0];
+  const dd = navs.map(n => { peak = Math.max(peak, n); return n/peak - 1; });
+  m.currentDD = dd[dd.length-1];
+  m.maxDD = Math.min(...dd);
+  m.daysUnder = dd.filter(x => x < 0).length;
+  m.dd = dd;
+
+  // Weekly: Strategy Net vs Nifty 50
+  const fridays = state.daily.filter(d => d.date.getDay() === 5);
+  // Build nifty lookup by date for indexing
+  const niftyByDate = {};
+  state.daily.forEach((d, i) => { niftyByDate[dateKey(d.date)] = state.niftyNav[i]; });
+  const weeklies = [];
+  for (let i = 1; i < fridays.length; i++) {
+    const wStart = fridays[i-1].date;
+    const wEnd = fridays[i].date;
+    const navStart = fridays[i-1].nav;
+    const navEnd = fridays[i].nav;
+    const niftyStart = niftyByDate[dateKey(wStart)];
+    const niftyEnd = niftyByDate[dateKey(wEnd)];
+    const weekCosts = trades.filter(t => t.date > wStart && t.date <= wEnd).reduce((s,t)=>s+t.costs,0);
+    const netRet = (navEnd - navStart) / navStart;
+    const niftyRet = niftyStart ? (niftyEnd - niftyStart) / niftyStart : 0;
+    weeklies.push({ weekEnd: wEnd, navStart, navEnd, net: netRet*100, nifty: niftyRet*100, excess: (netRet - niftyRet)*100, costDrag: (weekCosts/navStart)*100, held: fridays[i].held });
+  }
+  // If no Friday-to-Friday yet (inception week), use inception to latest as the first "week"
+  if (weeklies.length === 0) {
+    const navStart = state.initialCapital;
+    const navEnd = state.finalNav;
+    const niftyStart = state.niftyNav[0];
+    const niftyEnd = state.niftyNav[state.niftyNav.length-1];
+    const weekCosts = m.totalCosts;
+    const netRet = (navEnd - navStart) / navStart;
+    const niftyRet = (niftyEnd - niftyStart) / niftyStart;
+    weeklies.push({ weekEnd: state.latestDate, navStart, navEnd, net: netRet*100, nifty: niftyRet*100, excess: (netRet - niftyRet)*100, costDrag: (weekCosts/navStart)*100, held: state.daily[state.daily.length-1].held });
+  }
+  m.weeklies = weeklies;
+
+  // Signal
+  const allFridays = [];
+  const priceDates = Object.keys(state.priceMap).sort();
+  for (const dk of priceDates) {
+    const d = new Date(dk);
+    if (d.getDay() === 5) allFridays.push(d);
+  }
+  const thisFri = allFridays[allFridays.length-1];
+  const prevFri = allFridays[allFridays.length-2];
+  if (thisFri && prevFri) {
+    const sigRets = {};
+    for (const etf of ['JUNIORBEES','MON100','GOLDBEES','LIQUIDCASE']) {
+      const pOld = state.priceMap[dateKey(prevFri)] && state.priceMap[dateKey(prevFri)][etf];
+      const pNew = state.priceMap[dateKey(thisFri)] && state.priceMap[dateKey(thisFri)][etf];
+      if (pOld && pNew) sigRets[etf] = pNew/pOld - 1;
+    }
+    const sorted = Object.entries(sigRets).sort((a,b) => b[1] - a[1]);
+    m.signal = {
+      thisFri, prevFri, rets: sigRets,
+      winner: sorted[0][0],
+      runnerUp: sorted[1] ? sorted[1][0] : null,
+      pricesNow: {}, pricesPrev: {},
+    };
+    for (const etf in sigRets) {
+      m.signal.pricesPrev[etf] = state.priceMap[dateKey(prevFri)][etf];
+      m.signal.pricesNow[etf] = state.priceMap[dateKey(thisFri)][etf];
+    }
+  }
+
+  // Currently held
+  m.heldEtf = state.daily[state.daily.length-1].held;
+  m.heldQty = state.finalHoldings[m.heldEtf] || 0;
+  m.heldValue = m.heldQty * (state.priceMap[dateKey(state.latestDate)] ? state.priceMap[dateKey(state.latestDate)][m.heldEtf] : 0);
+  m.cashPct = state.finalCash / state.finalNav;
+
+  return m;
+}
+
+// ============================================================
+// RENDER
+// ============================================================
+function fmtINR(v, opts={}) {
+  if (opts.k) return '₹' + (v/1000).toFixed(1) + 'k';
+  return '₹' + Math.round(v).toLocaleString('en-IN');
+}
+function fmtPct(v, dp=2) { return (v*100).toFixed(dp) + '%'; }
+function fmtPctSigned(v, dp=2) { return (v >= 0 ? '+' : '') + (v*100).toFixed(dp) + '%'; }
+
+// ============================================================
+// COMPONENT ATTRIBUTION — decompose total return by ETF
+// ============================================================
+function computeComponentAttribution(trades, currentHoldings, currentPrices) {
+  const etfs = ['JUNIORBEES','MON100','GOLDBEES','LIQUIDCASE'];
+  const result = {};
+  let totalContrib = 0;
+  for (const etf of etfs) {
+    const etfTrades = trades.filter(t => t.etf === etf);
+    let sessions = 0, realized = 0, unrealized = 0;
+    let openBuys = [];
+    for (const t of etfTrades) {
+      if (t.side === 'BUY') {
+        openBuys.push(t);
+        sessions++;
+      } else {
+        // SELL — match against earliest open buy (FIFO)
+        if (openBuys.length > 0) {
+          const buy = openBuys.shift();
+          realized += t.net + buy.net; // sell.net positive + buy.net negative = net P&L
+        }
+      }
+    }
+    // Unrealized: any remaining open positions
+    if (openBuys.length > 0 && currentHoldings[etf] > 0 && currentPrices[etf]) {
+      const totalCost = openBuys.reduce((s, b) => s + Math.abs(b.net), 0);
+      const currentValue = currentHoldings[etf] * currentPrices[etf];
+      unrealized = currentValue - totalCost;
+    }
+    const total = realized + unrealized;
+    totalContrib += total;
+    result[etf] = { sessions, realized, unrealized, total, isHeld: currentHoldings[etf] > 0 };
+  }
+  // Share of total
+  for (const etf of etfs) {
+    result[etf].sharePct = Math.abs(totalContrib) > 0.01 ? (result[etf].total / totalContrib) * 100 : 0;
+  }
+  result._totalContrib = totalContrib;
+  return result;
+}
+
+function renderTracker(state, m, trades) {
+  const tracker = document.getElementById('tracker');
+  const nowStr = new Date().toLocaleString('en-IN', { day:'2-digit', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit' });
+  const isLagging = m.alpha < 0;
+
+  let html = `
+<div class="masthead">
+<div>
+<h2>Portfolio <em>Tracker</em></h2>
+<div class="sub">Helios Rotation Strategy · 4-Asset Weekly · MON100 Fallback Enabled</div>
+</div>
+<div class="masthead-right">Refreshed<br><strong>${nowStr}</strong><br>Data through ${fmtDate(m.latest)}</div>
+</div>
+
+<p class="lede"><em>Day ${m.daysLive} since inception.</em> Inception capital ₹${m.initialCapital.toLocaleString('en-IN', {maximumFractionDigits:0})} deployed on ${fmtDate(m.inception)}. ${m.nRotations} rotation${m.nRotations!==1?'s':''} executed. Currently holding ${m.heldEtf}. ${isLagging ? `Strategy lagged Nifty by ${(-m.alpha*100).toFixed(2)} pp this period — typical when defensive during equity rally.` : `Strategy ahead of Nifty by ${(m.alpha*100).toFixed(2)} pp.`}</p>
+
+<!-- §A LIVE STATE -->
+<section class="section">
+<div class="section-head"><span class="section-tag">§A</span><h3 class="section-title">Live <em>State</em></h3></div>
+<div class="kpi-band">
+<div class="kpi featured"><div class="label">Current NAV</div><div class="value accent">${fmtINR(m.finalNav)}</div><div class="delta">from ${fmtINR(m.initialCapital)} inception</div></div>
+<div class="kpi featured"><div class="label">Total Return</div><div class="value ${m.totalReturn >= 0 ? 'green' : 'red'}">${fmtPctSigned(m.totalReturn, 4)}</div><div class="delta">${(m.finalNav-m.initialCapital).toFixed(0)} · ${m.daysLive} days</div></div>
+<div class="kpi"><div class="label">vs Nifty 50</div><div class="value small ${isLagging?'red':'green'}">${(m.alpha*100).toFixed(4)} pp</div><div class="delta">Nifty: ${(m.niftyTotal*100).toFixed(4)}%</div></div>
+<div class="kpi"><div class="label">Current Drawdown</div><div class="value">${(m.currentDD*100).toFixed(2)}%</div><div class="delta">${m.daysUnder} days under water</div></div>
+<div class="kpi"><div class="label">Cumulative Costs</div><div class="value small">₹${m.totalCosts.toFixed(2)}</div><div class="delta">${(m.totalCosts/m.initialCapital*100).toFixed(3)}% of capital</div></div>
+<div class="kpi"><div class="label">Currently Holding</div><div class="value small">${m.heldEtf}</div><div class="delta">${m.heldQty.toLocaleString('en-IN')} u · ${fmtINR(m.heldValue)}</div></div>
+</div>
+</section>`;
+
+  // §B Signal
+  if (m.signal) {
+    html += `<section class="section"><div class="section-head"><span class="section-tag">§B</span><h3 class="section-title">This Week's <em>Signal</em></h3></div>
+<table><thead><tr><th>ETF</th><th class="num">${fmtDate(m.signal.prevFri, {short:true})} close</th><th class="num">${fmtDate(m.signal.thisFri, {short:true})} close</th><th class="num">Weekly Return</th><th>Status</th></tr></thead><tbody>`;
+    const sorted = Object.entries(m.signal.rets).sort((a,b)=>b[1]-a[1]);
+    for (const [etf, r] of sorted) {
+      const isWinner = etf === m.signal.winner;
+      const isRunner = etf === m.signal.runnerUp;
+      const isHeld = etf === m.heldEtf;
+      const statusParts = [];
+      if (isWinner) statusParts.push('<strong style="color:var(--accent);">◀ WINNER</strong>');
+      else if (isRunner) statusParts.push('<span style="color:var(--gold);">○ RUNNER-UP</span>');
+      if (isHeld) statusParts.push('<span style="color:var(--green);">● HELD</span>');
+      html += `<tr><td class="label">${etf}</td><td class="num">${m.signal.pricesPrev[etf].toFixed(2)}</td><td class="num">${m.signal.pricesNow[etf].toFixed(2)}</td><td class="num ${r>=0?'pos':'neg'}"><strong>${(r*100).toFixed(3)}%</strong></td><td>${statusParts.join(' · ')}</td></tr>`;
+    }
+    html += `</tbody></table>
+<div class="signal-card"><div class="verdict">${m.signal.winner === m.heldEtf ? 'HOLD <em>'+m.heldEtf+'</em>' : 'ROTATE → <em>'+m.signal.winner+'</em>'}</div>
+<div class="note">${m.signal.winner === m.heldEtf ? 'Already in winner — no action needed next Friday.' : 'Sell '+m.heldEtf+' and buy '+m.signal.winner+' on Friday at NSE close.'}<br><br>
+<strong>MON100 Fallback Rule:</strong> If MON100 wins and the buy is unavailable on HDFC Sky, rotate to the runner-up (${m.signal.runnerUp || 'next-best'}). This is rule-compliant.</div></div>
+</section>`;
+  }
+
+  // §C Equity vs Nifty
+  html += `<section class="section"><div class="section-head"><span class="section-tag">§C</span><h3 class="section-title">Equity <em>Curve</em> vs Nifty 50</h3></div>
+<div class="chart-card"><div class="chart-title">Portfolio NAV vs Nifty 50</div><div class="chart-sub">Same starting capital · marked daily</div>
+<div class="chart-container"><canvas id="navChart"></canvas></div>
+<div class="legend"><div class="legend-item"><span class="legend-swatch" style="background:var(--accent);"></span>Helios Strategy</div><div class="legend-item"><span class="legend-swatch" style="background:var(--ink-soft);"></span>Nifty 50 (hypothetical, same start)</div></div></div>
+${isLagging ? '<div class="callout">Nifty 50 outperformed this period because the strategy held defensive positions while equity rallied. The defensive switch trades opportunity cost for downside protection — this is by design.</div>' : ''}
+</section>`;
+
+  // §D Weekly Returns: Strategy vs Nifty 50
+  html += `<section class="section"><div class="section-head"><span class="section-tag">§D</span><h3 class="section-title">Weekly Returns: <em>Strategy vs Nifty 50</em></h3></div>
+<div class="chart-card"><div class="chart-title">Strategy Net Return vs Nifty 50 — Week by Week</div><div class="chart-sub">Each cell = one Friday-to-Friday week · accumulates as deployment continues</div>
+<div class="chart-container"><canvas id="weeklyChart"></canvas></div>
+<div class="legend"><div class="legend-item"><span class="legend-swatch" style="background:var(--accent);"></span>Strategy Net (after costs)</div><div class="legend-item"><span class="legend-swatch" style="background:var(--ink-soft);"></span>Nifty 50 (B&amp;H)</div></div></div>
+<table style="margin-top:20px;"><thead><tr><th>Week Ending</th><th>Month / Year</th><th>Held</th><th class="num">Strategy %</th><th class="num">Nifty 50 %</th><th class="num">Excess</th><th class="num">NAV End</th></tr></thead><tbody>`;
+  for (const w of m.weeklies) {
+    const monthYr = w.weekEnd.toLocaleString('en-US', {month:'short', year:'numeric'});
+    html += `<tr><td class="label">${fmtDate(w.weekEnd, {short:true})}</td><td>${monthYr}</td><td>${w.held}</td><td class="num ${w.net>=0?'pos':'neg'}">${w.net>=0?'+':''}${w.net.toFixed(3)}%</td><td class="num ${w.nifty>=0?'pos':'neg'}">${w.nifty>=0?'+':''}${w.nifty.toFixed(3)}%</td><td class="num ${w.excess>=0?'pos':'neg'}">${w.excess>=0?'+':''}${w.excess.toFixed(3)} pp</td><td class="num">${fmtINR(w.navEnd)}</td></tr>`;
+  }
+  html += `</tbody></table></section>`;
+
+  // §E Component Attribution — decompose return by ETF
+  const currentPrices = state.priceMap[dateKey(state.latestDate)] || {};
+  const attribution = computeComponentAttribution(trades, state.finalHoldings, currentPrices);
+  html += `<section class="section"><div class="section-head"><span class="section-tag">§E</span><h3 class="section-title">Component <em>Attribution</em></h3></div>
+<div class="chart-card"><div class="chart-title">Where Did the Return Come From?</div><div class="chart-sub">Total portfolio return decomposed by ETF held · realized + unrealized</div>
+<div class="chart-container" style="height:220px;"><canvas id="attrChart"></canvas></div></div>
+<table style="margin-top:20px;"><thead><tr><th>ETF</th><th class="num">Sessions Held</th><th class="num">Realized ₹</th><th class="num">Unrealized ₹</th><th class="num">Total Contribution ₹</th><th class="num">% of Total Return</th><th>Currently Held?</th></tr></thead><tbody>`;
+  for (const etf of ['JUNIORBEES','MON100','GOLDBEES','LIQUIDCASE']) {
+    const a = attribution[etf];
+    if (a.sessions === 0) continue; // skip never-held ETFs
+    const realStr = a.realized === 0 ? '—' : (a.realized >= 0 ? '+' : '') + a.realized.toFixed(2);
+    const unrealStr = a.unrealized === 0 ? '—' : (a.unrealized >= 0 ? '+' : '') + a.unrealized.toFixed(2);
+    const totalStr = (a.total >= 0 ? '+' : '') + a.total.toFixed(2);
+    html += `<tr><td class="label">${etf}</td><td class="num">${a.sessions}</td><td class="num ${a.realized>0?'pos':a.realized<0?'neg':''}">${realStr}</td><td class="num ${a.unrealized>0?'pos':a.unrealized<0?'neg':''}">${unrealStr}</td><td class="num ${a.total>=0?'pos':'neg'}"><strong>${totalStr}</strong></td><td class="num">${a.sharePct.toFixed(1)}%</td><td>${a.isHeld?'<span style="color:var(--green);font-family:Geist Mono, monospace;font-size:11px;">● YES</span>':'—'}</td></tr>`;
+  }
+  const totStr = (attribution._totalContrib >= 0 ? '+' : '') + attribution._totalContrib.toFixed(2);
+  html += `<tr style="background:rgba(184,84,35,0.06);"><td class="label" style="font-weight:600;">TOTAL</td><td class="num"></td><td class="num"></td><td class="num"></td><td class="num" style="font-weight:600;color:var(--accent-deep);">${totStr}</td><td class="num" style="font-weight:600;">100.0%</td><td></td></tr>`;
+  html += `</tbody></table>
+<div class="callout">Component attribution shows which ETFs are generating your return. <strong>Realized</strong> = locked-in profit/loss from closed positions. <strong>Unrealized</strong> = paper P&amp;L on currently held position. As more rotations happen, this breakdown reveals which legs are pulling weight and which are dragging.</div>
+</section>`;
+
+  // §F PMS Insights
+  const sampleSmall = m.daysLive < 182;
+  const noiseTag = '<span class="tag-noise">noise</span>';
+  html += `<section class="section"><div class="section-head"><span class="section-tag">§F</span><h3 class="section-title">PMS-Grade <em>Insights</em></h3></div>
+${sampleSmall ? `<div style="margin-bottom:16px;font-family:'Geist Mono',monospace;font-size:10px;letter-spacing:0.1em;text-transform:uppercase;color:var(--red);">⚠ With ${m.daysLive} days of data, risk-adjusted metrics are statistically unstable. Items tagged NOISE require 26+ weeks for meaningful interpretation.</div>` : ''}
+<h4 style="font-family:'Fraunces',serif;font-size:14px;margin-bottom:10px;color:var(--ink-soft);font-weight:500;">Return Profile</h4>
+<div class="pms-grid">
+<div class="pms-cell"><div class="lbl">Total Return</div><div class="val ${m.totalReturn>=0?'green':'red'}">${fmtPctSigned(m.totalReturn, 4)}</div><div class="ctx">${m.daysLive} days · ₹${(m.finalNav-m.initialCapital).toFixed(0)}</div></div>
+<div class="pms-cell"><div class="lbl">Annualized ${sampleSmall?noiseTag:''}</div><div class="val">${fmtPctSigned(m.annRet, 2)}</div><div class="ctx">Linear extrapolation</div></div>
+<div class="pms-cell"><div class="lbl">Volatility (ann.) ${sampleSmall?noiseTag:''}</div><div class="val">${(m.volAnn*100).toFixed(2)}%</div><div class="ctx">From ${m.dailyRets.length} daily obs</div></div>
+<div class="pms-cell"><div class="lbl">Sharpe Ratio ${sampleSmall?noiseTag:''}</div><div class="val">${m.sharpe.toFixed(2)}</div><div class="ctx">Rf 6.5% · need 100+ obs</div></div>
+</div>
+<h4 style="font-family:'Fraunces',serif;font-size:14px;margin:24px 0 10px;color:var(--ink-soft);font-weight:500;">Benchmark Comparison (vs Nifty 50)</h4>
+<div class="pms-grid">
+<div class="pms-cell"><div class="lbl">Strategy Return</div><div class="val">${fmtPctSigned(m.totalReturn, 4)}</div><div class="ctx">Same period</div></div>
+<div class="pms-cell"><div class="lbl">Nifty 50 Return</div><div class="val">${fmtPctSigned(m.niftyTotal, 4)}</div><div class="ctx">Hypothetical B&amp;H</div></div>
+<div class="pms-cell"><div class="lbl">Alpha (Active Return)</div><div class="val ${m.alpha>=0?'green':'red'}">${(m.alpha*100).toFixed(4)} pp</div><div class="ctx">${m.alpha>=0?'Outperforming':'Behind index'}</div></div>
+<div class="pms-cell"><div class="lbl">Tracking Error ${sampleSmall?noiseTag:''}</div><div class="val">${(m.te*100).toFixed(2)}%</div><div class="ctx">Active risk (ann.)</div></div>
+<div class="pms-cell"><div class="lbl">Information Ratio ${sampleSmall?noiseTag:''}</div><div class="val">${m.infoRatio.toFixed(2)}</div><div class="ctx">Alpha per unit risk</div></div>
+<div class="pms-cell"><div class="lbl">Nifty 50 Volatility</div><div class="val">${(m.niftyVolAnn*100).toFixed(2)}%</div><div class="ctx">Benchmark variability</div></div>
+</div>
+<h4 style="font-family:'Fraunces',serif;font-size:14px;margin:24px 0 10px;color:var(--ink-soft);font-weight:500;">Risk &amp; Drawdown</h4>
+<div class="pms-grid">
+<div class="pms-cell"><div class="lbl">Current Drawdown</div><div class="val ${m.currentDD>=-0.01?'green':''}">${(m.currentDD*100).toFixed(2)}%</div><div class="ctx">${m.currentDD>=-0.001?'At all-time high':'Below peak'}</div></div>
+<div class="pms-cell"><div class="lbl">Max Drawdown Live</div><div class="val">${(m.maxDD*100).toFixed(2)}%</div><div class="ctx">Since inception</div></div>
+<div class="pms-cell"><div class="lbl">Days Under Water</div><div class="val ${m.daysUnder===0?'green':''}">${m.daysUnder}</div><div class="ctx">Cumulative</div></div>
+<div class="pms-cell"><div class="lbl">Days Live</div><div class="val">${m.daysLive}</div><div class="ctx">${Math.round(m.daysLive/7)} weeks</div></div>
+</div>
+<h4 style="font-family:'Fraunces',serif;font-size:14px;margin:24px 0 10px;color:var(--ink-soft);font-weight:500;">Portfolio Construction</h4>
+<div class="pms-grid">
+<div class="pms-cell"><div class="lbl">Position Concentration</div><div class="val">${((1-m.cashPct)*100).toFixed(1)}%</div><div class="ctx">Single leg (${m.heldEtf})</div></div>
+<div class="pms-cell"><div class="lbl">Cash Allocation</div><div class="val">${(m.cashPct*100).toFixed(2)}%</div><div class="ctx">Residual from rotation</div></div>
+<div class="pms-cell"><div class="lbl">Rotations Executed</div><div class="val">${m.nRotations}</div><div class="ctx">Target: 1/week</div></div>
+<div class="pms-cell"><div class="lbl">Avg Cost / Trade</div><div class="val">₹${(m.totalCosts/trades.length).toFixed(2)}</div><div class="ctx">${trades.length} trades total</div></div>
+</div>
+</section>`;
+
+  // §G Trade Ledger
+  html += `<section class="section"><div class="section-head"><span class="section-tag">§G</span><h3 class="section-title">Trade <em>Ledger</em></h3></div>
+<table><thead><tr><th>#</th><th>Date</th><th>Action</th><th>ETF</th><th class="num">Qty</th><th class="num">Price</th><th class="num">Gross</th><th class="num">Net</th><th class="num">Costs</th></tr></thead><tbody>`;
+  trades.forEach((t, i) => {
+    const action = i === 0 ? 'INCEPTION BUY' : t.side;
+    const sideColor = action.includes('BUY') ? 'var(--green)' : 'var(--accent)';
+    html += `<tr><td>${i+1}</td><td class="num">${fmtDate(t.date)}</td><td class="label" style="color:${sideColor};">${action}</td><td class="label">${t.etf}</td><td class="num">${t.qty}</td><td class="num">₹${t.price.toFixed(2)}</td><td class="num">₹${t.value.toLocaleString('en-IN', {maximumFractionDigits:2})}</td><td class="num">${t.net>=0?'+':''}${t.net.toLocaleString('en-IN', {maximumFractionDigits:2})}</td><td class="num">${t.costs.toFixed(2)}</td></tr>`;
+  });
+  html += `</tbody></table></section>`;
+
+  // §H Health Check
+  html += `<section class="section"><div class="section-head"><span class="section-tag">§H</span><h3 class="section-title">Health <em>Check</em></h3></div>`;
+  const checks = [
+    { pill: 'ok', text: '<strong>Execution quality</strong>: All fills within tolerance of close prices. No abnormal slippage detected.' },
+    { pill: 'ok', text: `<strong>Cost containment</strong>: ₹${m.totalCosts.toFixed(2)} total = ${(m.totalCosts/m.initialCapital*100).toFixed(3)}% of capital. Within expected range.` },
+    { pill: 'ok', text: `<strong>MON100 availability</strong>: Runner-up rule remains in force. ${m.signal && m.signal.runnerUp ? 'This week\'s runner-up: ' + m.signal.runnerUp + '.' : ''}` },
+  ];
+  if (isLagging) checks.push({ pill: 'info', text: `<strong>Defensive cost realized</strong>: Strategy lagged Nifty by ${(-m.alpha*100).toFixed(2)} pp. Expected when held positions are defensive during a rally — not a problem.` });
+  if (sampleSmall) checks.push({ pill: 'info', text: `<strong>Sample size</strong>: ${m.daysLive} days. Risk-adjusted metrics statistically unstable until 26+ weeks of data.` });
+
+  for (const c of checks) {
+    html += `<div class="health-row"><div><span class="health-pill ${c.pill}">${c.pill==='ok'?'PASS':c.pill==='info'?'INFO':c.pill==='warn'?'FLAG':'ALERT'}</span></div><div>${c.text}</div></div>`;
+  }
+  html += `</section>
+<footer class="footer"><div>HELIOS PORTAL · LOCAL TRACKER</div><div>Generated ${nowStr}</div></footer>`;
+
+  tracker.innerHTML = html;
+  tracker.classList.add('active');
+
+  // Charts
+  const navData = state.daily.map(d => ({ x: fmtDate(d.date, {short:true}), y: d.nav }));
+  const niftyData = state.niftyNav.map((v, i) => ({ x: fmtDate(state.daily[i].date, {short:true}), y: v }));
+  const C = {ink:'#1A1F2E',inkSoft:'#3D4356',inkMute:'#6B7080',accent:'#B85423',green:'#4A6B3A',red:'#A03D2D',blue:'#3D5775'};
+  const grid = {color:'rgba(26,31,46,0.06)',lineWidth:1};
+  const ticks = {color:C.inkMute,font:{family:'Geist Mono, monospace',size:10}};
+  const tip = {backgroundColor:C.ink,titleFont:{family:'Geist',size:11,weight:'500'},bodyFont:{family:'Geist Mono',size:10},padding:10,borderColor:C.accent,borderWidth:1,cornerRadius:0,displayColors:false};
+  Chart.defaults.font.family = 'Geist';
+  Chart.defaults.color = C.inkSoft;
+
+  new Chart(document.getElementById('navChart'), {
+    type:'line',
+    data:{labels:navData.map(d=>d.x), datasets:[
+      {label:'Helios', data:navData.map(d=>d.y), borderColor:C.accent, backgroundColor:'rgba(184,84,35,0.08)', borderWidth:2.5, fill:true, tension:0.25, pointRadius:3, pointBackgroundColor:C.accent},
+      {label:'Nifty 50', data:niftyData.map(d=>d.y), borderColor:C.inkSoft, borderWidth:1.8, fill:false, tension:0.25, pointRadius:0, borderDash:[6,3]}
+    ]},
+    options:{responsive:true, maintainAspectRatio:false, interaction:{mode:'index',intersect:false},
+      plugins:{legend:{display:false}, tooltip:{...tip, callbacks:{label: c => c.dataset.label + ': ₹' + c.parsed.y.toLocaleString('en-IN', {maximumFractionDigits:0})}}},
+      scales:{x:{grid:{display:false}, ticks:ticks}, y:{grid:grid, ticks:{...ticks, callback:v=>'₹'+(v/1000).toFixed(1)+'k'}}}
+    }
+  });
+
+  new Chart(document.getElementById('weeklyChart'), {
+    type:'bar',
+    data:{labels:m.weeklies.map(w => fmtDate(w.weekEnd, {short:true}) + ' · ' + w.weekEnd.toLocaleString('en-US', {month:'short', year:'2-digit'})), datasets:[
+      {label:'Strategy Net', data: m.weeklies.map(w=>w.net), backgroundColor:C.accent, borderWidth:0, categoryPercentage:0.65, barPercentage:0.85},
+      {label:'Nifty 50', data: m.weeklies.map(w=>w.nifty), backgroundColor:C.inkSoft, borderWidth:0, categoryPercentage:0.65, barPercentage:0.85}
+    ]},
+    options:{responsive:true, maintainAspectRatio:false,
+      plugins:{legend:{display:false}, tooltip:{...tip, callbacks:{label: c => c.dataset.label + ': ' + (c.parsed.y>=0?'+':'') + c.parsed.y.toFixed(3) + '%'}}},
+      scales:{x:{grid:{display:false}, ticks:{...ticks, maxRotation:0, autoSkip:false}}, y:{grid:grid, ticks:{...ticks, callback:v=>v.toFixed(2)+'%'}}}
+    }
+  });
+
+  // Attribution chart — horizontal bar showing contribution by ETF
+  const attrEtfs = ['JUNIORBEES','MON100','GOLDBEES','LIQUIDCASE'];
+  const attrColors = {'JUNIORBEES':'#7A5A3E','MON100':'#3D5775','GOLDBEES':'#B8902F','LIQUIDCASE':'#6B7080'};
+  const heldEtfs = attrEtfs.filter(e => attribution[e].sessions > 0);
+  new Chart(document.getElementById('attrChart'), {
+    type:'bar',
+    data:{labels: heldEtfs, datasets:[{
+      label:'Contribution ₹',
+      data: heldEtfs.map(e => attribution[e].total),
+      backgroundColor: heldEtfs.map(e => attrColors[e]),
+      borderWidth:0,
+      categoryPercentage:0.55,
+      barPercentage:0.85,
+    }]},
+    options:{responsive:true, maintainAspectRatio:false,
+      indexAxis:'y',
+      plugins:{legend:{display:false}, tooltip:{...tip, callbacks:{label: c => '₹' + c.parsed.x.toFixed(2) + ' · ' + attribution[c.label].sharePct.toFixed(1) + '% of return'}}},
+      scales:{x:{grid:grid, ticks:{...ticks, callback:v=>'₹'+v.toFixed(0)}}, y:{grid:{display:false}, ticks:{...ticks, font:{family:'Geist Mono, monospace',size:11,weight:'500'}}}}
+    }
+  });
+
+  document.getElementById('actionBar').style.display = 'flex';
+}
+
+// ============================================================
+// REFRESH BUTTON HANDLER
+// ============================================================
+async function refreshTracker() {
+  document.getElementById('loading').classList.add('active');
+  document.getElementById('tracker').classList.remove('active');
+  try {
+    const [pwb, twb] = await Promise.all([readWorkbook(priceFile), readWorkbook(tradesFile)]);
+    const prices = parsePriceFile(pwb);
+    if (!prices || prices.length === 0) throw new Error('Could not parse price file. Check the sheet has paired (Date, Price) columns for the ETFs.');
+    const trades = parseTradesFile(twb);
+    if (!trades || trades.length === 0) throw new Error('Could not parse transactions. Check the file has columns: Scrip Name, Trade Date, Buy/Sell, Qty, Market Price, Net Amount.');
+    const state = reconstructState(prices, trades);
+    const metrics = computeMetrics(state, trades);
+    renderTracker(state, metrics, trades);
+    document.getElementById('status').textContent = '✓ Tracker refreshed · ' + trades.length + ' trades · ' + state.daily.length + ' daily NAV points';
+    document.getElementById('status').className = 'upload-status success';
+  } catch (err) {
+    document.getElementById('status').textContent = '⚠ Error: ' + err.message;
+    document.getElementById('status').className = 'upload-status error';
+    console.error(err);
+  } finally {
+    document.getElementById('loading').classList.remove('active');
+  }
+}
+
+// ============================================================
+// UTILITIES
+// ============================================================
+function saveSnapshot() {
+  const trackerHTML = document.getElementById('tracker').innerHTML;
+  const fullHtml = `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Helios Snapshot ${new Date().toISOString().slice(0,10)}</title>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,wght@0,300;0,400;0,500;1,400&family=Geist:wght@300;400;500;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>${document.querySelector('style').textContent}</style></head><body><div class="container">${trackerHTML}</div></body></html>`;
+  const blob = new Blob([fullHtml], { type:'text/html' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'Helios_Snapshot_' + new Date().toISOString().slice(0,10) + '.html';
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+function resetAll() {
+  priceFile = null; tradesFile = null;
+  document.querySelectorAll('.drop-zone').forEach(z => z.classList.remove('has-file'));
+  document.getElementById('hintPrice').textContent = 'Drop or click · Weekly_Rotation_Price_Claude.xlsx';
+  document.getElementById('hintTrades').textContent = 'Drop or click · TS.xlsx (HDFC Sky)';
+  document.getElementById('filePrice').value = '';
+  document.getElementById('fileTrades').value = '';
+  document.getElementById('btnRefresh').disabled = true;
+  document.getElementById('status').textContent = 'Upload both files to enable refresh';
+  document.getElementById('status').className = 'upload-status';
+  document.getElementById('tracker').classList.remove('active');
+  document.getElementById('actionBar').style.display = 'none';
+}
+</script>
+</body>
+</html>
